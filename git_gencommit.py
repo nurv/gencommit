@@ -103,23 +103,41 @@ def format_commit_message(commit_msg: CommitMessage, format_type: str) -> str:
 
 
 def edit_message_inline(message: str) -> str:
-    """Allow user to edit the message inline"""
-    print("\nEnter your edited commit message below.")
-    print("(Enter a line with just '.' to finish, or Ctrl+C to cancel)")
-    print("-" * 60)
+    """Allow user to edit the message in their preferred editor"""
+    import tempfile
 
-    lines = []
+    # Get the user's preferred editor from environment, default to vim
+    editor = os.getenv("EDITOR", "vim")
+
+    # Create a temporary file with the current message
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as tf:
+        tf.write(message)
+        temp_path = tf.name
+
     try:
-        while True:
-            line = input()
-            if line == ".":
-                break
-            lines.append(line)
+        # Open the editor with the temp file
+        subprocess.run([editor, temp_path], check=True)
+
+        # Read the edited message
+        with open(temp_path, 'r') as f:
+            edited_message = f.read().strip()
+
+        if not edited_message:
+            print("\nError: Empty commit message. Commit cancelled.")
+            sys.exit(0)
+
+        return edited_message
+    except subprocess.CalledProcessError:
+        print(f"\nError: Failed to open editor '{editor}'.")
+        print("You can set a different editor with: export EDITOR='nano'")
+        sys.exit(1)
     except KeyboardInterrupt:
         print("\n\nCommit cancelled.")
         sys.exit(0)
-
-    return "\n".join(lines)
+    finally:
+        # Clean up the temporary file
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
 
 
 def prompt_user(message: str) -> str:
